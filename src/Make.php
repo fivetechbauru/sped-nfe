@@ -38,6 +38,8 @@ use NFePHP\NFe\Traits\TraitTagDest;
 use NFePHP\NFe\Traits\TraitTagRetirada;
 use NFePHP\NFe\Traits\TraitTagTotal;
 use NFePHP\NFe\Traits\TraitTagTransp;
+use NFePHP\NFe\Traits\TraitTagGALCZFMCBS;
+use NFePHP\NFe\Traits\TraitTagPgtoVinc;
 use stdClass;
 use DOMElement;
 
@@ -78,6 +80,8 @@ final class Make
     use TraitTagAgropecuario;
     use TraitTagTotal;
     use TraitCalculations;
+    use TraitTagGALCZFMCBS;
+    use TraitTagPgtoVinc;
 
     public const METHOD_CALCULATION_V1 = 1; //by values, calculate vItem and vNFTot
     public const METHOD_CALCULATION_V2 = 2; //by tags, calculate vItem and vNFTot
@@ -161,6 +165,7 @@ final class Make
     protected array $aICMS = [];
     protected array $aICMSPart = [];
     protected array $aICMSUFDest = [];
+    protected array $aICMSPgtoAnt = [];
     protected array $aICMSSN = [];
     protected array $aICMSST = [];
     protected array $aIPI = [];
@@ -184,6 +189,7 @@ final class Make
     protected array $aVItem = [];
     protected array $aVItemStruct = [];
     protected array $aDetPag = [];
+    protected array $aPgtoVinc = [];
     protected array $aObsCont = [];
     protected array $aObsFisco = [];
     protected array $aProcRef = [];
@@ -193,6 +199,9 @@ final class Make
     protected array $aEncerrante = [];
     protected array $aOrigComb = [];
     protected array $aAgropecuarioDefensivo = [];
+    protected array $aGPagAntecipado = [];
+    protected array $aRefDFeAnt = [];
+    protected array $aGALCZFMCBS = [];
 
     /**
      * Função construtora cria um objeto DOMDocument
@@ -212,6 +221,7 @@ final class Make
         $this->aVItemStruct = [
             'indTot' => 0,
             'vProd' => 0,
+            'vProdLiq' => 0,
             'vDesc' => 0,
             'vICMSST' => 0,
             'vICMSMonoReten' => 0,
@@ -260,6 +270,7 @@ final class Make
         $this->stdTot->qBCMonoRet = 0;
         $this->stdTot->vICMSMonoRet = 0;
         $this->stdTot->vProd = 0;
+        $this->stdTot->vProdLiq = 0;
         $this->stdTot->vFrete = 0;
         $this->stdTot->vSeg = 0;
         $this->stdTot->vDesc = 0;
@@ -428,7 +439,24 @@ final class Make
             $this->addTagRefToIde();
             //tag gCompraGov => tag ide Existe apenas a partir da PL_010
             if ($this->schema > 9) {
+                if (!empty($this->gCompraGov) && !empty($this->aRefDFeAnt)) {
+                    foreach ($this->aRefDFeAnt as $ref) {
+                        $this->gCompraGov->appendChild($ref);
+                    }
+                }
                 $this->addTag($this->ide, $this->gCompraGov ?? null, 'Falta a tag "ide"');
+                if (!empty($this->aGPagAntecipado)) {
+                    $this->gPagAntecipado = $this->dom->createElement("gPagAntecipado");
+                    foreach ($this->aGPagAntecipado as $pag) {
+                        $this->dom->addChild(
+                            $this->gPagAntecipado,
+                            "refNFe",
+                            $pag,
+                            true,
+                            "Chave de acesso da NF-e de antecipação de pagamento (gPagAentecipado)"
+                        );
+                    }
+                }
                 $this->addTag($this->ide, $this->gPagAntecipado ?? null, 'Falta a tag "ide"');
             }
             //tag ide => tag infNfe
@@ -456,6 +484,14 @@ final class Make
             $this->addTagPag();
             //tag infIntermed => tag infNFe
             $this->addTag($this->infNFe, $this->infIntermed ?? null, 'Falta a tag "infNFe"');
+            //tag YC01 gPgtoVinc => tag infNFe
+            if (!empty($this->aPgtoVinc)) {
+                $gPgtoVinc = $this->dom->createElement("gPgtoVinc");
+                foreach ($this->aPgtoVinc as $pgto) {
+                    $this->addTag($gPgtoVinc, $pgto, 'Falta a tag "gPgtoVinc"');
+                }
+                $this->addTag($this->infNFe, $gPgtoVinc ?? null, 'Falta a tag "infNFe"');
+            }
             //tag infAdic => tag infNFe
             $this->buildInfoTags();
             $this->addTag($this->infNFe, $this->infAdic ?? null, 'Falta a tag "infNFe"');
@@ -702,6 +738,9 @@ final class Make
             } elseif (!empty($this->aICMSSN[$item])) {
                 $flagICMS = true;
                 $this->addTag($icms, $this->aICMSSN[$item]);
+            } elseif (!empty($this->aICMSPgtoAnt[$item])) {
+                $flagICMS = true;
+                $this->addTag($icms, $this->aICMSPgtoAnt[$item]);
             }
             if ($flagICMS) {
                 $this->addTag($imposto, $icms, 'Falta a tag det/imposto!');
@@ -724,7 +763,7 @@ final class Make
                 $this->addTag($imposto, $this->aPIS[$item], 'Falta a tag det/imposto!');
             }
             //PISST => imposto
-            if (!empty($this->aPISST[$item]) && empty($this->aPIS[$item])) {
+            if (!empty($this->aPISST[$item])) {
                 //ou o PIS normal ou PISST não pode haver os dois no mesmo item
                 $this->addTag($imposto, $this->aPISST[$item], 'Falta a tag det/imposto!');
             }
@@ -733,7 +772,7 @@ final class Make
                 $this->addTag($imposto, $this->aCOFINS[$item], 'Falta a tag det/imposto!');
             }
             //COFINSST => imposto
-            if (!empty($this->aCOFINSST[$item]) && empty($this->aCOFINS[$item])) {
+            if (!empty($this->aCOFINSST[$item])) {
                 //ou o COFINS normal ou CONFINSST não pode haver os dois no mesmo item
                 $this->addTag($imposto, $this->aCOFINSST[$item], 'Falta a tag det/imposto!');
             }
@@ -761,6 +800,14 @@ final class Make
                     //CHOICE gIBSCBS, gIBSCBSMono, gTranfCred, gAjusteCompet
                     //existe o grupo gIBSCBS no node IBSCBS ?
                     if (!empty($gIBSCBS)) {
+                        if (!empty($this->aGALCZFMCBS[$item])) {
+                            $node = $this->aGALCZFMCBS[$item];
+                            $gCBS = $gIBSCBS->getElementsByTagName("gCBS")->item(0);
+                            $vCBS = $gCBS->getElementsByTagName("vCBS")->item(0);
+                            $gCBS->removeChild($vCBS);
+                            $this->addTag($gCBS, $node);
+                            $gCBS->appendChild($vCBS);
+                        }
                         //add gIBSCBS ao node imposto
                         $this->addTag($ibscbs, $gIBSCBS, 'Falta a tag IBSCBS!');
                     } elseif (!empty($this->aGIBSCBSMono[$item])) {
@@ -883,13 +930,13 @@ final class Make
             + $this->stdISSQNTot->vServ
             + $this->stdTot->vPISST
             + $this->stdTot->vCOFINSST;
-            /*
-            - $this->stdTot->vRetPIS //subtrai as retenções
-            - $this->stdTot->vRetCOFINS  //subtrai as retenções
-            - $this->stdTot->vRetCSLL //subtrai as retenções
-            - $this->stdTot->vRetIRRF //subtrai as retenções
-            - $this->stdTot->vRetPrev; //subtrai as retenções
-            */
+        /*
+        - $this->stdTot->vRetPIS //subtrai as retenções
+        - $this->stdTot->vRetCOFINS  //subtrai as retenções
+        - $this->stdTot->vRetCSLL //subtrai as retenções
+        - $this->stdTot->vRetIRRF //subtrai as retenções
+        - $this->stdTot->vRetPrev; //subtrai as retenções
+        */
     }
 
     /**
@@ -1141,6 +1188,15 @@ final class Make
         $vNFTot = null;
         $identificador = 'W01 <total> -';
         $total = $this->dom->createElement('total');
+        if (!empty($this->stdTot->vProdLiq)) {
+            $this->dom->addChild(
+                $total,
+                "vProdLiqTot",
+                $this->conditionalNumberFormatting($this->stdTot->vProdLiq),
+                true,
+                "W01a vProdLiqTot - Valor Total Líquido dos Produtos ou Serviços (sem tributos)"
+            );
+        }
         //Grupo Totais referentes ao ICMS
         if (empty($this->dataICMSTot)) {
             $icms = [
@@ -1150,6 +1206,7 @@ final class Make
                 'vBCST' => null,
                 'vST' => null,
                 'vProd' => null,
+                'vProdLiq' => null,
                 'vFrete' => null,
                 'vSeg' => null,
                 'vDesc' => null,
