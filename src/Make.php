@@ -116,8 +116,10 @@ final class Make
     protected ?DOMElement $gPagAntecipado;
     protected DOMElement $emit;
     protected DOMElement $enderEmit;
+    protected ?DOMElement $emitIdeAdicional;
     protected DOMElement $dest;
     protected ?DOMElement $enderDest;
+    protected ?DOMElement $destIdeAdicional;
     protected ?DOMElement $retirada;
     protected ?DOMElement $entrega;
     protected ?DOMElement $infAdic;
@@ -153,9 +155,11 @@ final class Make
     protected array $aRECOPI = [];
     protected array $aRastro = [];
     protected array $aDFeReferenciado = [];
+    protected array $aDetgRefNFe = [];
     protected array $aVeicProd = [];
     protected array $aMed = [];
     protected array $aArma = [];
+    protected array $aIdentProd = [];
     protected array $aDI = [];
     protected array $aAdi = [];
     protected array $aDetExport = [];
@@ -177,6 +181,7 @@ final class Make
     protected array $aIBSCBS = [];
     protected array $aGTribRegular = [];
     protected array $aGCredPresOper = [];
+    protected array $aGTribSN = [];
     protected array $aGTribCompraGov = [];
     protected array $aGIBSCBSMono = [];
     protected array $aGTransfCred = [];
@@ -241,8 +246,6 @@ final class Make
             'vPISST' => 0,
             'indSomaCOFINSST' => 0,
             'vCOFINSST' => 0,
-            'vIBS' => 0,
-            'vCBS' => 0,
             'vIS' => 0,
             'vTotIBSMonoItem' => 0,
             'vTotCBSMonoItem' => 0,
@@ -258,6 +261,7 @@ final class Make
         $this->stdTot->vFCPUFDest = 0;
         $this->stdTot->vICMSUFDest = 0;
         $this->stdTot->vICMSUFRemet = 0;
+        $this->stdTot->vICMSST = 0;
         $this->stdTot->vFCP = 0;
         $this->stdTot->vBCST = 0;
         $this->stdTot->vST = 0;
@@ -349,6 +353,11 @@ final class Make
         $this->stdIBSCBSTot->gEstornoCred = new stdClass();
         $this->stdIBSCBSTot->gEstornoCred->vIBSEstCred = 0;
         $this->stdIBSCBSTot->gEstornoCred->vCBSEstCred = 0;
+
+        //PL_010h
+        $this->stdIBSCBSTot->gTribSN = new stdClass();
+        $this->stdIBSCBSTot->gTribSN->vIBSSN = 0;
+        $this->stdIBSCBSTot->gTribSN->vCBSSN = 0;
     }
 
     /**
@@ -715,6 +724,10 @@ final class Make
             //RECOPI => prod
             if (!empty($this->aRECOPI[$item]) && $flagChoice === false) {
                 $prod->appendChild($this->aRECOPI[$item]);
+                $flagChoice = true;
+            }
+            if (!empty($this->aIdentProd[$item]) && $flagChoice === false) {
+                $prod->appendChild($this->aIdentProd[$item]);
             }
             $this->addTag($det, $prod, 'Falta a tag det!');
 
@@ -820,6 +833,10 @@ final class Make
                         //não existe gIBSCBS, nem gIBSCBSMono, nem gTransfCred entao add gAjusteCompet
                         $this->addTag($ibscbs, $this->aGAjusteCompet[$item], 'Falta a tag IBSCBS!');
                     }
+                    //PL_010h: gTribSN vem antes de gEstornoCred na sequência do TTribNFe
+                    if (!empty($this->aGTribSN[$item])) {
+                        $this->addTag($ibscbs, $this->aGTribSN[$item], 'Falta a tag IBSCBS!');
+                    }
                     //gEstornoCred
                     if (!empty($this->aGEstornoCred[$item])) {
                         $this->addTag($ibscbs, $this->aGEstornoCred[$item], 'Falta a tag IBSCBS!');
@@ -876,7 +893,17 @@ final class Make
                 }
                 //DFEReferenciado => det PL_010
                 if (!empty($this->aDFeReferenciado[$item])) {
-                    $this->addTag($det, $this->aDFeReferenciado[$item], 'Falta a tag det!');
+                    foreach ($this->aDFeReferenciado[$item] as $dfereferenciado) {
+                        $this->addTag($det, $dfereferenciado, 'Falta a tag det!');
+                    }
+                }
+                //gPagAntecipado do Item
+                if (!empty($this->aDetgRefNFe[$item])) {
+                    $gpagantecipado = $this->dom->createElement("gPagAntecipado");
+                    foreach ($this->aDetgRefNFe[$item] as $grefnfe) {
+                        $gpagantecipado->appendChild($grefnfe);
+                    }
+                    $det->appendChild($gpagantecipado);
                 }
             }
             $this->addTag($this->infNFe, $det, 'Fala a tag infNFe!');
@@ -1011,6 +1038,9 @@ final class Make
                 $node = $this->dest->getElementsByTagName("IE")->item(0);
             }
             $this->dest->insertBefore($this->enderDest, $node);
+        }
+        if (!empty($this->destIdeAdicional)) {
+            $this->dom->appChild($this->dest, $this->destIdeAdicional, '');
         }
         $this->dom->appChild($this->infNFe, $this->dest);
     }
