@@ -1338,11 +1338,11 @@ final class Make
                 $this->tagIBSCBSTot((object)$ib);
             }
             //existe a tag IBSCBSTot e a flagIBSCBS é true
-            if (!empty($this->IBSCBSTot) && $this->flagIBSCBS && $this->exibeVItem) {
+            if (!empty($this->IBSCBSTot) && $this->flagIBSCBS) {
                 $this->addTag($total, $this->IBSCBSTot);
                 $vNFTotRecalculated = $this->reCalculateNFTotValue();
                 //add vNFTot informado ou calculado
-                if (isset($this->stdTot->vNFTot)) {
+                if (isset($this->stdTot->vNFTot) && $this->exibeVItem) {
                     if (empty($this->stdTot->vNFTot)) {
                         $this->errors[] = "tag total - O valor de vNFTot não pode ser ZERO.";
                     } else {
@@ -1354,7 +1354,7 @@ final class Make
                             "$identificador Valor total da NF-e com IBS / CBS / IS"
                         );
                     }
-                } elseif (!empty($vNFTotRecalculated)) {
+                } elseif (!empty($vNFTotRecalculated) && $this->exibeVItem) {
                     $this->dom->addChild(
                         $total,
                         "vNFTot",
