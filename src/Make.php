@@ -426,6 +426,11 @@ final class Make
         $this->checkgtin = $option;
     }
 
+    public function setExibeVItem(bool $option = true): void
+    {
+        $this->exibeVItem = $option;
+    }
+
     /**
      * Call method of xml assembly. For compatibility only.
      * @return string
