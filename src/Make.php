@@ -103,6 +103,7 @@ final class Make
     protected int $indDeduzDeson = 0;
     protected bool $checkgtin = false;
     protected bool $replaceAccentedChars = false;
+    protected bool $exibeVItem = true;
     public Dom $dom;
     public stdClass $stdTot;
     protected array $dataICMSTot;
@@ -854,7 +855,7 @@ final class Make
                 } else {
                     $this->calculateTtensValues2($det);
                 }
-                if (!empty($this->aIBSCBS)) {
+                if (!empty($this->aIBSCBS) && $this->exibeVItem) {
                     //adiciona o vItem informado ou o calculado
                     if (!empty($this->aVItem[$item]['vItem'])) {
                         $this->dom->addChild(
@@ -1303,7 +1304,7 @@ final class Make
                 $this->tagIBSCBSTot((object)$ib);
             }
             //existe a tag IBSCBSTot e a flagIBSCBS é true
-            if (!empty($this->IBSCBSTot) && $this->flagIBSCBS) {
+            if (!empty($this->IBSCBSTot) && $this->flagIBSCBS && $this->exibeVItem) {
                 $this->addTag($total, $this->IBSCBSTot);
                 $vNFTotRecalculated = $this->reCalculateNFTotValue();
                 //add vNFTot informado ou calculado
