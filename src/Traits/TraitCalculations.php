@@ -263,7 +263,7 @@ trait TraitCalculations
         $vNFTot = 0;
         foreach ($dets as $det) {
             $indTot = $det->getElementsByTagName('indTot')->item(0)->nodeValue;
-            $vItem = $det->getElementsByTagName('vItem')->item(0)->nodeValue;
+            $vItem = $det->getElementsByTagName('vItem')->item(0)->nodeValue ?? 0;
             if ($indTot == 1) {
                 $vNFTot += $vItem;
             }
